@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101827">
+<title>Indian Road Trip 3D - Pro Edition</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87ceeb;font-family:Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}
+canvas{display:block}
+#top{position:absolute;top:env(safe-area-inset-top,10px);left:10px;right:10px;display:flex;justify-content:space-between;gap:6px;pointer-events:none;z-index:5}
+.pill{background:#101827e6;color:#fff;padding:7px 11px;border-radius:12px;font-size:12px;font-weight:bold;box-shadow:0 3px 10px #0005;border:1px solid #ffffff22}
+#hud{position:absolute;left:10px;top:52px;display:flex;flex-direction:column;gap:6px;pointer-events:none;z-index:5}
+#controls{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:end;padding:0 14px;gap:8px;z-index:5}
+.cluster{display:flex;gap:8px;align-items:end}
+button{border:1.5px solid #ffffff66;color:#fff;background:#142033e6;border-radius:16px;min-width:56px;height:56px;font-weight:700;font-size:13px;box-shadow:0 4px 12px #0006;touch-action:none;cursor:pointer}
+button:active,button.active{background:#ff9f1c;color:#111;transform:scale(0.95)}
+.big{width:74px;height:74px;border-radius:50%;font-size:12px}
+.small{min-width:52px;height:50px;font-size:11px}
+#message{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);background:#101827f0;color:#ffd166;padding:10px 18px;border-radius:14px;text-align:center;font-size:14px;font-weight:bold;max-width:85%;display:none;z-index:6;border:1px solid #ff9f1c}
+#start,#gameover{position:absolute;inset:0;background:linear-gradient(#061326cc,#061326ee);display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px;z-index:10}
+#gameover{display:none}
+.panel{width:min(380px,100%);background:#17263a;border:1px solid #ffffff33;border-radius:22px;padding:22px;box-shadow:0 12px 40px #0009}
+.panel h1{font-size:23px;margin:0 0 8px;color:#ff9f1c}
+.panel p{font-size:13px;line-height:1.5;color:#d4dfed;margin:6px 0}
+.select-row{display:flex;gap:10px;margin:14px 0}
+.v-btn{flex:1;height:48px;border-radius:12px;background:#0f1926;border:2px solid #ffffff33;color:#fff;font-size:14px}
+.v-btn.selected{background:#ff9f1c;color:#111;border-color:#fff}
+.action-btn{background:#16864c;color:#fff;width:100%;height:52px;margin-top:10px;font-size:16px;border-radius:14px}
+@media(min-width:700px){button{transform:scale(1.1)}}
+</style>
+</head>
+<body>
+
+<div id="game"></div>
+
+<div id="top">
+  <div class="pill" id="place">📍 पुणे हाईवे</div>
+  <div class="pill" id="dist">🛣️ 0.0 km</div>
+  <div class="pill" id="speed">0 km/h</div>
+</div>
+
+<div id="hud">
+  <div class="pill" id="gear">⚙️ गियर: 1</div>
+  <div class="pill" id="fuel">⛽ फ्यूल: 100%</div>
+</div>
+
+<div id="message"></div>
+
+<div id="controls">
+  <div class="cluster">
+    <button class="big" data-hold="left">◀<br>LEFT</button>
+    <button class="big" data-hold="right">▶<br>RIGHT</button>
+  </div>
+  <div class="cluster" style="flex-wrap:wrap;justify-content:flex-end;max-width:52%">
+    <button class="small" id="horn" style="background:#d97706">📢<br>हॉर्न</button>
+    <button class="small" id="gearUp">⚙️<br>गियर +</button>
+    <button class="small" id="gearDown">⚙️<br>गियर -</button>
+    <button class="big" data-hold="brake" style="background:#b91c1c">BRAKE</button>
+    <button class="big" data-hold="gas" style="background:#16864c">ACCEL</button>
+  </div>
+</div>
+
+<div id="start">
+  <div class="panel">
+    <h1>🇮🇳 Indian Road Trip 3D</h1>
+    <p>असली भारतीय हाईवे ड्राइविंग! सामने से आते ट्रैफिक से बचें और सड़क पर चल रहे लोगों को <b>हॉर्न</b> बजाकर किनारे हटाएं।</p>
+    <div class="select-row">
+      <button class="v-btn selected" id="chooseCar">🚗 कार (Car)</button>
+      <button class="v-btn" id="chooseBike">🏍️ बाइक (Bike)</button>
+    </div>
+    <p style="font-size:11px;color:#9fb3c8">मोबाइल बटन या कीबोर्ड (Arrow Keys + Space Horn) से खेलें</p>
+    <button class="action-btn" id="startBtn">ड्राइविंग शुरू करें 🚀</button>
+  </div>
+</div>
+
+<div id="gameover">
+  <div class="panel">
+    <h1 id="crashTitle" style="color:#ef4444">💥 एक्सीडेंट हो गया!</h1>
+    <p id="crashReason">आपकी गाड़ी सामने से आ रहे वाहन से टकरा गई।</p>
+    <p id="finalStats" style="font-weight:bold;color:#ffd166;margin-top:10px"></p>
+    <button class="action-btn" id="restartBtn">फिर से खेलें 🔄</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+  const root = document.getElementById('game');
+  if(!window.THREE){
+    document.getElementById('message').style.display='block';
+    document.getElementById('message').textContent='इंटरनेट चालू करके पेज रीफ्रेश करें।';
+    return;
+  }
+
+  // --- Web Audio API (असली हॉर्न, क्रैश और इंजन साउंड) ---
+  let audioCtx = null;
+  function initAudio(){
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playHorn(){
+    initAudio();
+    const now = audioCtx.currentTime;
+    // डबल टोन इंडियन हॉर्न
+    [420, 520].forEach(freq => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    });
+  }
+
+  function playCrashSound(){
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(25, now + 0.6);
+    gain.gain.setValueAtTime(0.4, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.6);
+  }
+
+  // --- 3D Scene Setup ---
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87ceeb);
+  scene.fog = new THREE.Fog(0x87ceeb, 50, 190);
+
+  const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, 0.1, 300);
+  camera.position.set(0, 4.8, 9.5);
+
+  const renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  root.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x5c6e46, 1.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+  sun.position.set(-15, 25, 12);
+  sun.castShadow = true;
+  scene.add(sun);
+
+  const mat = (c) => new THREE.MeshStandardMaterial({color:c, roughness:0.8});
+  const grass = mat(0x559148), asphalt = mat(0x2f3338), white = mat(0xffffff), yellow = mat(0xffd34e);
+
+  // जमीन और सड़क
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), grass);
+  ground.rotation.x = -Math.PI/2;
+  ground.position.y = -0.12;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const road = new THREE.Mesh(new THREE.BoxGeometry(14, 0.08, 300), asphalt);
+  road.position.set(0, 0, -110);
+  road.receiveShadow = true;
+  scene.add(road);
+
+  // सड़क की पीली बॉर्डर लाइन और फुटपाथ
+  for(let x of [-6.7, 6.7]){
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.03, 300), yellow);
+    line.position.set(x, 0.06, -110);
+    scene.add(line);
+  }
+  for(let x of [-8.8, 8.8]){
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.22, 300), mat(0x888c91));
+    curb.position.set(x, 0.08, -110);
+    curb.receiveShadow = true;
+    scene.add(curb);
+  }
+
+  // चलती हुई सफेद पट्टियां (Road Stripes)
+  const stripes = [];
+  for(let z = 20; z > -240; z -= 10){
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 4.5), white);
+    s.position.set(0, 0.06, z);
+    scene.add(s);
+    stripes.push(s);
+  }
+
+  // --- वाहन बनाने के फंक्शन (Car, Truck & Bike) ---
+  function makeCar(color=0xd92d2d, isTruck=false){
+    const g = new THREE.Group();
+    if(isTruck){
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.8, 1.5), mat(0xd97706));
+      cab.position.set(0, 1.2, 1.4); cab.castShadow = true; g.add(cab);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.1, 3.6), mat(0x1e40af));
+      body.position.set(0, 1.35, -1.1); body.castShadow = true; g.add(body);
+      const board = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 0.1), mat(0xfacc15));
+      board.position.set(0, 1.1, -2.92); g.add(board);
+    } else {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.65, 3.5), mat(color));
+      body.position.y = 0.72; body.castShadow = true; g.add(body);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.72, 1.7), mat(0xa5d8ff));
+      cabin.position.set(0, 1.35, -0.2); cabin.castShadow = true; g.add(cabin);
+    }
+    const wMat = mat(0x111111);
+    const zPos = isTruck ? [-2.1, -0.5, 1.4] : [-1.1, 1.1];
+    for(const x of [-0.95, 0.95]){
+      for(const z of zPos){
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.24, 14), wMat);
+        w.rotation.z = Math.PI/2;
+        w.position.set(x, 0.4, z);
+        g.add(w);
+      }
+    }
+    return g;
+  }
+
+  function makeBike(){
+    const g = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.55, 1.8), mat(0xef4444));
+    frame.position.y = 0.72; frame.castShadow = true; g.add(frame);
+    const tank = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.35, 0.7), mat(0x111827));
+    tank.position.set(0, 1.02, -0.1); g.add(tank);
+    // राइडर
+    const riderBody = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, 0.35), mat(0x2563eb));
+    riderBody.position.set(0, 1.35, 0.15); riderBody.rotation.x = 0.25; g.add(riderBody);
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), mat(0xffffff));
+    helmet.position.set(0, 1.88, 0.05); g.add(helmet);
+    const wMat = mat(0x111111);
+    for(const z of [-0.75, 0.75]){
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.16, 14), wMat);
+      w.rotation.z = Math.PI/2;
+      w.position.set(0, 0.38, z);
+      g.add(w);
+    }
+    return g;
+  }
+
+  let vehicleType = 'car';
+  let player = makeCar(0x1976d2);
+  player.position.set(2.2, 0, 3);
+  scene.add(player);
+
+  document.getElementById('chooseCar').onclick = () => {
+    vehicleType = 'car';
+    document.getElementById('chooseCar').classList.add('selected');
+    document.getElementById('chooseBike').classList.remove('selected');
+    scene.remove(player);
+    player = makeCar(0x1976d2);
+    player.position.set(2.2, 0, 3);
+    scene.add(player);
+  };
+
+  document.getElementById('chooseBike').onclick = () => {
+    vehicleType = 'bike';
+    document.getElementById('chooseBike').classList.add('selected');
+    document.getElementById('chooseCar').classList.remove('selected');
+    scene.remove(player);
+    player = makeBike();
+    player.position.set(2.2, 0, 3);
+    scene.add(player);
+  };
+
+  // --- ट्रैफिक (सामने से आने वाले और आगे जाने वाले वाहन) ---
+  const traffic = [];
+  const lanes = [-4.2, -1.6, 1.6, 4.2];
+  for(let i=0; i<8; i++){
+    const isTruck = (i % 4 === 0);
+    const color = [0xe4e4e4, 0xf2b632, 0x25834b, 0x933f32][i%4];
+    const c = makeCar(color, isTruck);
+    const laneIdx = i % 4;
+    const oncoming = (laneIdx < 2); // बायीं लेन से सामने से आने वाली गाड़ियां
+    if(oncoming) c.rotation.y = Math.PI;
+    c.position.set(lanes[laneIdx], 0, -25 - i * 32);
+    c.userData = { oncoming, isTruck };
+    scene.add(c);
+    traffic.push(c);
+  }
+
+  // --- इमारतें, पेड़ और पेट्रोल पंप ---
+  const props = [];
+  for(let z=15; z>-235; z-=16){
+    for(let side of [-1, 1]){
+      const h = 5 + Math.random()*12, w = 4 + Math.random()*3.5;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 6.5), mat([0xd7b58a, 0xc9d5dd, 0xd7c8b1, 0xb8c8aa][Math.floor(Math.random()*4)]));
+      b.position.set(side * (13.5 + Math.random()*3), h/2, z);
+      b.castShadow = true; b.receiveShadow = true;
+      scene.add(b);
+      props.push(b);
+    }
+  }
+
+  // पेट्रोल पंप (Fuel Station)
+  const fuelPump = new THREE.Group();
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(4, 0.4, 7), mat(0xef4444));
+  roof.position.set(0, 3.8, 0); fuelPump.add(roof);
+  const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.8, 0.6), mat(0xffffff));
+  pillar.position.set(0, 1.9, 0); fuelPump.add(pillar);
+  fuelPump.position.set(9.2, 0, -140);
+  scene.add(fuelPump);
+
+  // --- पैदल यात्री (Pedestrians - जो सड़क पार करते हैं और हॉर्न से हटते हैं) ---
+  const people = [];
+  function createPerson(x, z, crossing){
+    const g = new THREE.Group();
+    const shirt = mat([0xe94d4d, 0x2868bc, 0xe5c13c, 0x10b981][Math.floor(Math.random()*4)]);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.9, 8), shirt);
+    torso.position.y = 0.95; g.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mat(0xb77a4c));
+    head.position.y = 1.55; g.add(head);
+    g.position.set(x, 0, z);
+    g.userData = {
+      crossing: crossing, // कुछ लोग सड़क पर चल रहे होंगे
+      dir: x < 0 ? 1 : -1,
+      scared: false
+    };
+    scene.add(g);
+    people.push(g);
+  }
+
+  for(let i=0; i<14; i++){
+    const isCrossing = (i % 3 === 0); // हर तीसरा व्यक्ति सड़क पर चलेगा!
+    const startX = isCrossing ? (Math.random() < 0.5 ? -5.2 : 5.2) : (Math.random() < 0.5 ? -8.5 : 8.5);
+    createPerson(startX, -20 - i * 18, isCrossing);
+  }
+
+  // --- गेम स्टेट और कंट्रोल्स ---
+  let speed = 0, steer = 0, gear = 1, fuel = 100, distance = 0, running = false;
+  const held = {};
+  const cities = ["पुणे हाईवे", "मुंबई एक्सप्रेसवे", "गोवा कोस्टल रोड", "मनाली पहाड़ी रास्ता", "दिल्ली-आगरा हाईवे"];
+
+  let msgTimer = null;
+  function showMsg(txt){
+    const el = document.getElementById('message');
+    el.textContent = txt;
+    el.style.display = 'block';
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(()=> el.style.display = 'none', 1500);
+  }
+
+  // टच बटन
+  document.querySelectorAll('[data-hold]').forEach(b => {
+    const k = b.dataset.hold;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); held[k]=true; b.classList.add('active'); });
+    ['pointerup','pointercancel','pointerleave'].forEach(ev => b.addEventListener(ev, () => { held[k]=false; b.classList.remove('active'); }));
+  });
+
+  // कीबोर्ड कंट्रोल
+  addEventListener('keydown', e => {
+    if(e.key === 'ArrowUp' || e.key === 'w') held.gas = true;
+    if(e.key === 'ArrowDown' || e.key === 's') held.brake = true;
+    if(e.key === 'ArrowLeft' || e.key === 'a') held.left = true;
+    if(e.key === 'ArrowRight' || e.key === 'd') held.right = true;
+    if(e.code === 'Space') triggerHorn();
+  });
+  addEventListener('keyup', e => {
+    if(e.key === 'ArrowUp' || e.key === 'w') held.gas = false;
+    if(e.key === 'ArrowDown' || e.key === 's') held.brake = false;
+    if(e.key === 'ArrowLeft' || e.key === 'a') held.left = false;
+    if(e.key === 'ArrowRight' || e.key === 'd') held.right = false;
+  });
+
+  document.getElementById('gearUp').onclick = () => {
+    gear = Math.min(5, gear + 1);
+    document.getElementById('gear').textContent = '⚙️ गियर: ' + gear;
+  };
+  document.getElementById('gearDown').onclick = () => {
+    gear = Math.max(1, gear - 1);
+    document.getElementById('gear').textContent = '⚙️ गियर: ' + gear;
+  };
+
+  // हॉर्न बजाने पर पैदल लोग किनारे भागेंगे!
+  function triggerHorn(){
+    if(!running) return;
+    playHorn();
+    showMsg('📢 पॉं-पॉं! (लोग किनारे हट रहे हैं)');
+    people.forEach(p => {
+      // जो भी व्यक्ति गाड़ी के 65 मीटर आगे तक है, वह डरकर फुटपाथ की तरफ भागेगा
+      if(p.position.z > -65 && p.position.z < 5){
+        p.userData.scared = true;
+        p.userData.crossing = false;
+      }
+    });
+  }
+  document.getElementById('horn').onclick = triggerHorn;
+
+  function endGame(title, reason){
+    running = false;
+    playCrashSound();
+    document.getElementById('crashTitle').textContent = title;
+    document.getElementById('crashReason').textContent = reason;
+    document.getElementById('finalStats').textContent = `कुल दूरी: ${distance.toFixed(1)} km | टॉप गियर: ${gear}`;
+    document.getElementById('gameover').style.display = 'flex';
+  }
+
+  function resetGame(){
+    speed = 0; steer = 0; gear = 1; fuel = 100; distance = 0;
+    player.position.set(2.2, 0, 3);
+    player.rotation.set(0, 0, 0);
+    document.getElementById('gear').textContent = '⚙️ गियर: 1';
+    traffic.forEach((c, i) => {
+      const laneIdx = i % 4;
+      c.position.set(lanes[laneIdx], 0, -30 - i * 32);
+    });
+    people.forEach((p, i) => {
+      const isCrossing = (i % 3 === 0);
+      p.position.set(isCrossing ? (Math.random()<0.5?-5.2:5.2) : (Math.random()<0.5?-8.5:8.5), 0, -25 - i * 18);
+      p.userData.crossing = isCrossing;
+      p.userData.scared = false;
+    });
+    fuelPump.position.z = -150;
+    document.getElementById('gameover').style.display = 'none';
+    running = true;
+  }
+
+  document.getElementById('startBtn').onclick = () => {
+    initAudio();
+    document.getElementById('start').style.display = 'none';
+    running = true;
+  };
+  document.getElementById('restartBtn').onclick = resetGame;
+
+  // --- मेन गेम लूप ---
+  function loop(){
+    requestAnimationFrame(loop);
+
+    if(running){
+      const maxSpeed = (vehicleType === 'bike' ? 32 : 28) * gear + 12;
+      if(held.gas && fuel > 0){
+        speed = Math.min(maxSpeed, speed + 0.22);
+      } else {
+        speed = Math.max(0, speed - 0.06);
+      }
+      if(held.brake){
+        speed = Math.max(0, speed - 0.65);
+      }
+
+      // स्टीयरिंग
+      if(held.left) steer = Math.max(-1, steer - 0.06);
+      else if(held.right) steer = Math.min(1, steer + 0.06);
+      else steer *= 0.88;
+
+      player.position.x += steer * (0.04 + speed * 0.0016);
+      player.position.x = Math.max(-6.1, Math.min(6.1, player.position.x));
+      // बाइक ज्यादा झुकती है, कार हल्का झुकती है
+      player.rotation.z = -steer * (vehicleType === 'bike' ? 0.35 : 0.1);
+
+      const move = speed * 0.015;
+      distance += move * 0.012;
+      fuel = Math.max(0, fuel - speed * 0.00003);
+
+      if(fuel <= 0 && speed < 1){
+        endGame('⛽ पेट्रोल खत्म हो गया!', 'आपकी गाड़ी का फ्यूल खत्म हो गया। रास्ते में पेट्रोल पंप के पास से गुजरें।');
+      }
+
+      // सड़क की पट्टियां और इमारतें चलाएं (ताकि असली स्पीड महसूस हो)
+      stripes.forEach(s => {
+        s.position.z += move;
+        if(s.position.z > 20) s.position.z -= 260;
+      });
+      props.forEach(b => {
+        b.position.z += move;
+        if(b.position.z > 20) b.position.z -= 256;
+      });
+
+      // पेट्रोल पंप लॉजिक
+      fuelPump.position.z += move;
+      if(fuelPump.position.z > 20) fuelPump.position.z = -240 - Math.random()*80;
+      if(Math.abs(fuelPump.position.z - player.position.z) < 4 && player.position.x > 4.5){
+        if(fuel < 98){
+          fuel = 100;
+          showMsg('⛽ टंकी फुल हो गई! (100% Fuel)');
+        }
+      }
+
+      // ट्रैफिक मूवमेंट और एक्सीडेंट चेकिंग
+      const pHalfW = vehicleType === 'bike' ? 0.35 : 0.85;
+      const pHalfL = vehicleType === 'bike' ? 0.9 : 1.65;
+
+      traffic.forEach(c => {
+        // सामने से आने वाली गाड़ी तेज आएगी, आगे जाने वाली धीमी
+        const relSpeed = c.userData.oncoming ? (move + 0.38) : (move - 0.18);
+        c.position.z += relSpeed;
+
+        if(c.position.z > 18){
+          c.position.z = -220 - Math.random()*50;
+          const newLane = Math.floor(Math.random()*4);
+          c.position.x = lanes[newLane];
+          c.userData.oncoming = (newLane < 2);
+          c.rotation.y = c.userData.oncoming ? Math.PI : 0;
+        }
+
+        // Collision Detection (टक्कर जांच)
+        const cHalfW = c.userData.isTruck ? 1.05 : 0.88;
+        const cHalfL = c.userData.isTruck ? 2.4 : 1.65;
+        if(Math.abs(player.position.x - c.position.x) < (pHalfW + cHalfW) &&
+           Math.abs(player.position.z - c.position.z) < (pHalfL + cHalfL)){
+          endGame('💥 जबरदस्त एक्सीडेंट!', c.userData.oncoming ? 'सामने से आ रही गाड़ी से सीधी टक्कर हो गई!' : 'आपने आगे चल रही गाड़ी को पीछे से ठोक दिया!');
+        }
+      });
+
+      // पैदल यात्री मूवमेंट + हॉर्न से बचना + टक्कर जांच
+      people.forEach(p => {
+        p.position.z += move;
+        // चलने का एनिमेशन
+        p.position.y = Math.abs(Math.sin(Date.now()*0.01 + p.position.z)) * 0.08;
+
+        if(p.userData.scared){
+          // हॉर्न सुनते ही तेजी से फुटपाथ (±8.5) की तरफ भागना
+          const targetX = p.position.x < 0 ? -8.5 : 8.5;
+          p.position.x += (targetX - p.position.x) * 0.09;
+        } else if(p.userData.crossing){
+          // सड़क पार करते हुए धीरे-धीरे चलना
+          p.position.x += p.userData.dir * 0.025;
+          if(Math.abs(p.position.x) > 5.8) p.userData.dir *= -1;
+        }
+
+        if(p.position.z > 16){
+          p.position.z = -210 - Math.random()*40;
+          p.userData.scared = false;
+          p.userData.crossing = (Math.random() < 0.45);
+          p.position.x = p.userData.crossing ? (Math.random()<0.5?-5.2:5.2) : (Math.random()<0.5?-8.5:8.5);
+        }
+
+        // पैदल यात्री से टक्कर जांच (सिर्फ तभी जब गाड़ी चल रही हो)
+        if(speed > 3 &&
+           Math.abs(player.position.x - p.position.x) < (pHalfW + 0.35) &&
+           Math.abs(player.position.z - p.position.z) < (pHalfL + 0.35)){
+          endGame('🚨 पैदल यात्री को टक्कर!', 'सड़क पार कर रहे व्यक्ति को बचाने के लिए समय पर हॉर्न बजाएं या ब्रेक लगाएं!');
+        }
+      });
+
+      // UI अपडेट और शहर बदलना
+      document.getElementById('speed').textContent = Math.round(speed) + ' km/h';
+      document.getElementById('dist').textContent = '🛣️ ' + distance.toFixed(1) + ' km';
+      document.getElementById('fuel').textContent = '⛽ फ्यूल: ' + Math.round(fuel) + '%';
+      const cityIdx = Math.floor(distance / 2) % cities.length;
+      document.getElementById('place').textContent = '📍 ' + cities[cityIdx];
+
+      camera.position.x += (player.position.x * 0.55 - camera.position.x) * 0.08;
+      camera.lookAt(player.position.x * 0.3, 1.1, -10);
+    }
+
+    renderer.render(scene, camera);
+  }
+  loop();
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+})();
+</script>
+</body>
+</html>
